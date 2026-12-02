@@ -14,5 +14,9 @@
   "devDependencies": {
     "serverless": "3.40.0",
     "serverless-localstack": "1.4.0"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1183.0",
+    "@aws-sdk/lib-dynamodb": "^3.1183.0"
   }
 }
