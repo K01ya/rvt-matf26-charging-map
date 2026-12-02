@@ -22,3 +22,7 @@ custom:
       - local
     host: http://ministack
     edgePort: 4566
+
+functions:
+  helloworld:
+    handler: functions/helloworld.handler
