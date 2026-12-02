@@ -1,0 +1,39 @@
+service: todo-api
+
+frameworkVersion: "3"
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-1
+  stage: local
+
+plugins:
+  - serverless-localstack
+
+package:
+  patterns:
+    - "!**"
+    - ./functions/**.js
+
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://ministack
+    edgePort: 4566
+
+functions:
+  createTodo:
+    handler: functions/createTodo.handler
+    events:
+      - httpApi:
+          path: /todos
+          method: post
+
+  listTodos:
+    handler: functions/listTodos.handler
+    events:
+      - httpApi:
+          path: /todos
+          method: get
