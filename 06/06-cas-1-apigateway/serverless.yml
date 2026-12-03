@@ -1,4 +1,4 @@
-service: hello-world
+service: chargers-api
 
 frameworkVersion: "3"
 
@@ -24,5 +24,23 @@ custom:
     edgePort: 4566
 
 functions:
-  helloworld:
-    handler: functions/helloworld.handler
+  listChargers:
+    handler: functions/listChargers.handler
+    events:
+      - httpApi:
+          path: /chargers
+          method: get
+
+  getCharger:
+    handler: functions/getCharger.handler
+    events:
+      - httpApi:
+          path: /chargers/{id}
+          method: get
+
+  createCharger:
+    handler: functions/createCharger.handler
+    events:
+      - httpApi:
+          path: /chargers
+          method: post
