@@ -61,6 +61,13 @@ functions:
     events:
       - schedule: rate(1 hour)
 
+  getChargers:
+    handler: functions/get_chargers.handler
+    events:
+      - httpApi:
+          path: /chargers
+          method: get
+
 # TODO: the AWS resources, as CloudFormation.
 #   - the DynamoDB table for the chargers, with a GSI for searching by town
 #   - an S3 bucket set up as a static website, and a bucket policy that lets anyone read its files

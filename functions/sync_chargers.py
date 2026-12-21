@@ -39,7 +39,7 @@ def to_item(charger):
     # Hint: boto3 refuses Python floats; DynamoDB numbers must be Decimal(str(value)).
     # Hint: DynamoDB refuses an empty string as an index key.
     
-    address_info = charger.get("AddressInfo", {})
+    address_info = charger.get("AddressInfo") or {}
 
     item = {  
         "chargerId": str(charger["ID"]),
