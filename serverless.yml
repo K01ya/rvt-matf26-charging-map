@@ -52,12 +52,12 @@ custom:
 # TODO: the Lambdas.
 #   - syncChargers: functions/sync_chargers.handler, started by a schedule (and it needs the OCM key)
 #   - getChargers:  functions/get_chargers.handler, started by GET /chargers
-#functions:
-#syncChargers:
-#  handler: functions/sync_chargers.handler
-#  timeout: 30
-#  enviromemnt:
-#    OCM_API_KEY: $(env:OCM_API_KEY)
+functions:
+  syncChargers:
+    handler: functions/sync_chargers.handler
+    timeout: 30
+    environment:
+      OCM_API_KEY: ${env:OCM_API_KEY}
 
 # TODO: the AWS resources, as CloudFormation.
 #   - the DynamoDB table for the chargers, with a GSI for searching by town

@@ -20,10 +20,13 @@ def fetch_chargers():
         "key": os.environ["OCM_API_KEY"],
         "countrycode": "RS",
         "maxresults": 10000,
-        "compact": True,
-        "verbose": False,
+        "compact": "true",
+        "verbose": "false",
     }
-    request = urllib.request.Request(OCM_URL + "?" + urllib.parse.urlencode(params))
+    request = urllib.request.Request(
+        OCM_URL + "?" + urllib.parse.urlencode(params), 
+        headers = {"User-Agent": "ev-chargers-matf/1.0"},
+        )
     with urllib.request.urlopen(request) as response:
         return json.load(response)
 
@@ -40,13 +43,13 @@ def to_item(charger):
 
     item = {  
         "chargerId": str(charger["ID"]),
-        "town": town_from_address(charger["AddressInfo"]["Town"]),
-        "townRaw": charger["AddressInfo"]["Town"],
-        "title": charger["AddressInfo"]["Title"],
-        "addressLine1": charger["AddressInfo"]["AddressLine1"],
-        "postcode": charger["AddressInfo"]["Postcode"],
-        "latitude": Decimal(str(charger["AddressInfo"]["Latitude"])),
-        "longitude": Decimal(str(charger["AddressInfo"]["Longitude"])),
+        "town": town_from_address(address_info),
+        "townRaw": address_info.get("Town"),
+        "title": address_info.get("Title"),
+        "addressLine1": address_info.get("AddressLine1"),
+        "postcode": address_info.get("Postcode"),
+        "latitude": Decimal(str(address_info["Latitude"])),
+        "longitude": Decimal(str(address_info["Longitude"])),
         "numberOfPoints": charger.get("NumberOfPoints", 0),
         "isRecentlyVerified": charger.get("IsRecentlyVerified", False),
     }
@@ -59,7 +62,7 @@ def handler(event, context):
     # TODO: return something short to look at in the logs, for example how many chargers were written
     
     items = [to_item(charger) for charger in fetch_chargers()]
-    while table.batch_writer() as batch:
+    with table.batch_writer() as batch:
         for item in items:
             batch.put_item(Item=item)
     print(f"Written {len(items)} chargers.")
