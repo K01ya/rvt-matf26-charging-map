@@ -1,132 +1,155 @@
-# Hello World Lambda (local AWS, no Node install needed)
+# Projekat: EV punjači u Srbiji
 
-A minimal JavaScript AWS Lambda, deployed with **Serverless Framework v3** to
-**[MiniStack](https://github.com/ministackorg/ministack)**, a free local AWS
-emulator running in Docker. Nothing gets deployed to a real AWS account, and you
-don't need Node.js installed: everything runs in containers.
+Ovaj repozitorijum sadrži polaznu strukturu za projekat iz predmeta. Projekat se radi samostalno, na osnovu
+zadatka opisanog u dokumentu [projekat.pdf](projekat.pdf), sa kojim je potrebno upoznati se pre početka
+rada.
 
-## Prerequisites
+Zadatak je izrada web aplikacije koja na interaktivnoj mapi prikazuje punjače za električna vozila u Srbiji.
+Podaci se preuzimaju sa javnog servisa [Open Charge Map](https://openchargemap.org) (OCM). Aplikacija se
+sastoji iz tri dela:
 
-- **Docker** with Compose v2 (`docker compose version` should work)
+1. Lambda funkcija koja se pokreće automatski, u redovnim vremenskim razmacima, preuzima podatke sa OCM-a i
+   upisuje ih u DynamoDB tabelu;
+2. Lambda funkcija, dostupna preko API Gateway-a, koja iz tabele vraća punjače u zadatom gradu;
+3. web stranica, postavljena u S3 bucket, koja punjače prikazuje na mapi.
+
+Aplikacija se pokreće lokalno, na emulatoru **[MiniStack](https://github.com/ministackorg/ministack)**, u
+istom okruženju koje je korišćeno na vežbama. Pravi AWS nalog nije potreban.
+
+![Arhitektura projekta](docs/architecture.png)
+
+## Sadržaj repozitorijuma
+
+```
+├── bin/          pomoćne skripte: node, npm i sls se pokreću u Docker-u, pa Node ne morate da instalirate
+├── docs/         šema arhitekture i primer odgovora OCM API-ja (ocm-primer.json)
+├── functions/    kod Lambda funkcija (Python)
+├── scripts/      skripta za postavljanje stranice u S3 bucket (npm run upload)
+├── web/          web stranica (HTML, CSS, JavaScript)
+├── serverless.yml       opis svega što se deployuje: Lambde, tabela, bucket, dozvole
+├── docker-compose.yml   MiniStack (localhost:4566) i StackDeck (localhost:4577)
+├── package.json         Serverless Framework i npm skripte
+└── .env.example         šablon za .env sa vašim OCM API ključem
+```
+
+Okruženje (`bin/`, `docker-compose.yml`, `package.json`) je spremno. U `serverless.yml`, `functions/`,
+`web/` i `scripts/` data je polazna osnova, a svako mesto koje treba dopuniti obeleženo je komentarom `TODO`.
+
+## Šta vam treba
+
+- **Docker** sa Compose v2 (`docker compose version` treba da radi)
   - macOS / Windows: [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-  - Linux: Docker Engine + the `docker-compose-plugin` package
+  - Linux: Docker Engine i paket `docker-compose-plugin`
+- **Chrome ili Firefox**. Adrese tipa `*.localhost` (stranica i API) Safari ne otvara.
+- **OCM API ključ** (besplatan, vidi dole)
 
-That's all. No Node.js, npm, AWS CLI or AWS account required.
+Node.js, npm, Python, AWS CLI i AWS nalog **ne trebaju**: sve radi u kontejnerima.
 
-## Quick start
+## Prvo pokretanje
 
-1. Start **MiniStack** (the local AWS emulator) on `http://localhost:4566`:
+1. **Pokrenite MiniStack i StackDeck:**
 
    ```sh
    docker compose up -d
    ```
 
-2. Install the npm packages, then deploy and invoke the Lambda. These commands use
-   the wrappers in `bin/` (see the next section). On Windows, write `bin\npm`
-   instead of `./bin/npm`.
+   StackDeck, web konzola koja liči na AWS Console, je na http://localhost:4577. Tu vidite tabele, Lambde,
+   bucket-e i logove.
+
+2. **Instalirajte npm pakete** (Serverless Framework i plugin za MiniStack). Na Windows-u pišite `bin\npm`
+   umesto `./bin/npm`.
 
    ```sh
    ./bin/npm install
-   ./bin/npm run deploy    # creates a CloudFormation stack containing your Lambda
-   ./bin/npm run invoke    # calls the Lambda once and prints what it returns
    ```
 
-The last command prints the function's return value:
+   Upozorenja `deprecated` i `vulnerabilities` su očekivana (Serverless v3 je star) i bezopasna. **Ne
+   pokrećite** `npm audit fix --force`.
 
+3. **Napravite OCM API ključ i upišite ga u `.env`:**
+
+   1. Registrujte se na https://openchargemap.org (gore desno *Sign In*).
+   2. *My Profile* → *My Apps* → *Register an application*, i kopirajte ključ.
+   3. Napravite `.env` iz šablona i upišite ključ umesto `your-key-here`:
+
+      ```sh
+      cp .env.example .env
+      ```
+
+   `.env` je u `.gitignore`: **ključ nikad ne ide u git**, niti u kod.
+
+4. **Proverite ključ**, tako što ćete pozvati OCM API iz terminala (zamenite `VAS_KLJUC`):
+
+   ```sh
+   curl "https://api.openchargemap.io/v3/poi?key=VAS_KLJUC&countrycode=RS&maxresults=2&compact=true&verbose=false"
+   ```
+
+   Treba da dobijete JSON sa 2 punjača, kao u `docs/ocm-primer.json`.
+
+5. **Deploy:**
+
+   ```sh
+   ./bin/npm run deploy
+   ```
+
+   Dok je `serverless.yml` skoro prazan, ovo napravi samo prazan stack. Kako budete dodavali tabelu, Lambde
+   i bucket, isti deploy ih pravi.
+
+6. **Stranica:** dok `npm run upload` ne bude napravljen, otvorite `web/index.html` direktno iz foldera
+   (dupli klik). Mapa i pretraga se vide, ali pretraga samo ispiše `TODO`.
+
+## Komande
+
+| Komanda | Šta radi |
+|---|---|
+| `docker compose up -d` / `docker compose down` | Pokreće / zaustavlja MiniStack i StackDeck |
+| `./bin/npm run deploy` | Deployuje sve iz `serverless.yml` |
+| `./bin/npm run invoke -- <funkcija>` | Ručno pokreće Lambdu, npr. `./bin/npm run invoke -- syncChargers` |
+| `./bin/npm run logs -- <funkcija>` | Šta je Lambda ispisala (`print`) u poslednjih 10 minuta |
+| `./bin/npm run url` | Adrese API-ja, u obliku koji radi sa MiniStack-om |
+| `./bin/npm run upload` | Postavlja `web/` u S3 bucket (`scripts/upload-web.js`) |
+| `./bin/npm run info` | Šta je deployovano |
+| `docker compose down` pa `up -d` | Sve iz početka. (`npm run remove` sa MiniStack-om javlja `UnknownError`, pa ga ne koristite) |
+
+Adrese u terminalu pišite pod navodnicima: u zsh-u (macOS) `?` bez navodnika pravi grešku.
+
+```sh
+curl "http://<id>.execute-api.localhost:4566/chargers?town=Beograd"
 ```
-"Test"
-```
 
-MiniStack keeps running in the background until you run `docker compose down`.
+## `node`, `npm`, `npx` i `sls` bez instaliranja Node-a
 
-> The first run downloads the Docker images and npm packages, so it takes a
-> minute. Later runs are much faster.
+Skripte u `bin/` pokreću komandu u `node` kontejneru. Možete ih aktivirati jednom po terminalu, **iz foldera
+projekta**, pa onda kucati samo `npm ...`:
 
-## Using `node`, `npm`, `npx` and `sls` without installing Node
-
-The `bin/` folder contains small wrapper scripts. Each one forwards the command to
-a Node.js container (the `node` service in `docker-compose.yml`). Activate them once
-per terminal, **from the project root**:
-
-| Shell | Activate | Undo |
+| Shell | Aktiviranje | Poništavanje |
 |---|---|---|
 | macOS / Linux (bash, zsh) | `source bin/activate` | `deactivate_node` |
-| Windows PowerShell | `.\bin\activate.ps1` | close the window |
-| Windows cmd.exe | `bin\activate.cmd` | close the window |
+| Windows PowerShell | `.\bin\activate.ps1` | zatvorite prozor |
+| Windows cmd.exe | `bin\activate.cmd` | zatvorite prozor |
 
-If PowerShell says *"running scripts is disabled on this system"*, paste this line
-instead:
+## Važno o MiniStack-u
 
-```powershell
-$env:PATH = "$PWD\bin;$env:PATH"
-```
+- **Sve je u memoriji.** Posle `docker compose down` nema više tabele, Lambdi ni bucket-a. Posle
+  `docker compose up -d` ponovo pokrenite `deploy` (i sve ostalo što je potrebno da aplikacija proradi).
+- **API dobija novi ID** posle svakog restarta MiniStack-a (`http://<id>.execute-api.localhost:4566`). Novu
+  adresu vidite sa `npm run url`.
+- Na macOS-u Docker „spava" zajedno sa računarom, pa i zakazane Lambde tada ne rade.
 
-After that, use the commands as if Node were installed:
+## Rešavanje problema
 
-```sh
-node --version          # v22.x, from the container
-npm install
-npm run deploy          # serverless deploy --stage local
-npm run invoke          # serverless invoke --function helloworld --stage local
-npm run info            # show what's deployed
-sls --help              # the Serverless CLI
-```
-
-Notes:
-
-- Commands always run in the **project root** (it's mounted at `/app` in the container).
-- `deploy`, `invoke`, `info` and `remove` talk to MiniStack, so MiniStack must
-  be running (`docker compose up -d`).
-- You can also call a wrapper without activating, e.g. `./bin/npm run invoke`
-  (macOS/Linux) or `bin\npm run invoke` (Windows).
-
-## Edit → redeploy loop
-
-1. Change the return value in `functions/helloworld.js`
-2. Redeploy and invoke:
-   - with the wrappers activated: `npm run deploy && npm run invoke`
-   - or without them: `./bin/npm run deploy && ./bin/npm run invoke`
-
-## Project layout
-
-```
-├── functions/
-│   └── helloworld.js     # the Lambda function
-├── serverless.yml        # Serverless Framework v3 config (function, plugin, packaging)
-├── package.json          # serverless@3.40.0 + serverless-localstack plugin, npm scripts
-├── docker-compose.yml    # ministack (emulator), node (used by bin/)
-└── bin/                  # node/npm/npx/sls wrappers (sh for macOS/Linux, .cmd for Windows)
-```
-
-## How it works
-
-- **MiniStack** emulates AWS on port 4566. It's limited (`SERVICES=`) to what this
-  project needs: Lambda and CloudFormation, plus the S3, IAM, CloudWatch Logs and
-  STS services that a Serverless deploy uses behind the scenes.
-- **serverless-localstack** is a Serverless plugin that sends the `local` stage's
-  AWS calls to the emulator instead of real AWS. It works with MiniStack because
-  MiniStack implements the LocalStack-compatible API.
-- The Node containers reach the emulator at `http://ministack:4566` (its service
-  name on the Compose network). From your own machine it's `http://localhost:4566`.
-- MiniStack keeps everything in memory. After `docker compose down` the stack is
-  gone: start MiniStack again and run `npm run deploy` to recreate it.
-
-## Cleaning up
-
-```sh
-docker compose down
-```
-
-## Troubleshooting
-
-| Problem | Fix |
+| Problem | Rešenje |
 |---|---|
-| `Cannot connect to the Docker daemon` | Start Docker Desktop (or `sudo systemctl start docker` on Linux) |
-| `port is already allocated` (4566) | Something else (e.g. LocalStack) is using port 4566. Stop it, or change the left side of `"4566:4566"` in `docker-compose.yml` |
-| ``Inaccessible host: `ministack'`` from `npm run deploy` / `invoke` | MiniStack isn't running. Run `docker compose up -d` |
-| Linux: `EACCES: permission denied` when writing files | The containers run as user `node` (uid 1000). If your Linux user's uid differs (`id -u`), change `user: node` in `docker-compose.yml` to `user: "<your uid>:<your gid>"` |
-| Windows: `'docker' is not recognized` | Docker Desktop isn't installed, or wasn't added to PATH. Reinstall it and open a new terminal |
-| Serverless prints deprecation warnings | Expected: Serverless v3 is no longer updated. They're harmless |
-
-> **Note for maintainers:** the Windows wrappers (`bin/*.cmd`, `bin/activate.ps1`,
-> `bin/activate.cmd`) haven't been tested on a real Windows machine yet.
+| `Cannot connect to the Docker daemon` | Pokrenite Docker Desktop (Linux: `sudo systemctl start docker`) |
+| `port is already allocated` (4566 ili 4577) | Nešto drugo koristi port (npr. MiniStack sa vežbi iz drugog foldera). Zaustavite ga |
+| ``Inaccessible host: `ministack'`` | MiniStack ne radi: `docker compose up -d` |
+| `Variables resolution errored ... env:OCM_API_KEY` | Nema `.env` fajla ili u njemu nema `OCM_API_KEY` |
+| `HTTP Error 403: Forbidden` od OCM-a iz Lambde, a `curl` radi | OCM odbija Python-ov podrazumevani `User-Agent`. Pošaljite svoj, npr. `urllib.request.Request(url, headers={"User-Agent": "ev-chargers-matf/1.0"})` |
+| `TypeError: Float types are not supported` | `boto3` traži `Decimal` umesto `float` za brojeve |
+| `Task timed out after 6.00 seconds` | Podrazumevani timeout Lambde je 6 s. Povećajte ga (`timeout:` kod funkcije) |
+| Pretraga za grad vraća 0, a punjači postoje | Ključ je tačan string: `"Beograd"` nije `"beograd"`, a ni `"Novi Sad "` (sa razmakom) nije `"Novi Sad"`. Normalizujte isto pri upisu i pri pretrazi |
+| `Error: Failed to fetch`, a konzola kaže *blocked by CORS policy* | CORS nije podešen ili nije deployovan, ili adresa stranice nije baš ona iz `allowedOrigins` |
+| `{"message":"Not Found"}` | Pogrešan API ID (MiniStack je restartovan) ili putanja. `npm run url` |
+| `This site can't be reached` za `*.localhost` | Koristite Chrome ili Firefox |
+| Browser preuzima `index.html` umesto da ga prikaže | Fajl je postavljen bez `ContentType: "text/html"` |
+| Serverless ispisuje *deprecation* upozorenja | Očekivano za Serverless v3, bezopasno |

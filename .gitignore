@@ -1,5 +1,7 @@
-.idea
-
 node_modules/
 .serverless/
+.env
 
+resenje/
+VODIC.md
+PROJEKAT2026.md
