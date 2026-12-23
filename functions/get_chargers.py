@@ -9,7 +9,7 @@ def handler(event, context):
     # TODO: read ?town=... from event["queryStringParameters"] (it is None when there are no parameters)
     #       and normalize it exactly the way sync_chargers did when writing.
 
-    params = event.get("queryStringParameters") or None
+    params = event.get("queryStringParameters") or {}
     town = normalize_town(params.get("town"))
     if not town:
         return json_response(400, {"error": "Upisi grad, npr. /chargers?town=Beograd"})
@@ -20,8 +20,8 @@ def handler(event, context):
     query = {"IndexName": "TownIndex", "KeyConditionExpression": Key("town").eq(town)}
     chargers = []
     while True:
-        response = table.query(IndexName="TownIndex", KeyConditionExpression=Key("town").eq(town))
-        chargers.extend(response["Item"])
+        response = table.query(**query)
+        chargers.extend(response["Items"])
         if "LastEvaluatedKey" not in response:
             break
         query["ExclusiveStartKey"] = response["LastEvaluatedKey"]
