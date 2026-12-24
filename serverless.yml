@@ -15,8 +15,12 @@ provider:
     TABLE_NAME: chargers-${sls:stage}
 
   # TODO: CORS, so the page in the S3 bucket may read the API's answers (see lesson 07):
-  #   httpApi:
-  #     cors: ...
+  httpApi:
+    cors: 
+      allowedOrigins:
+        - http://ev-chargers-web-${sls:stage}.s3-website.localhost:4566
+      allowedMethods:
+        - GET
 
   # What the Lambdas may do with the table (IAM): only the operations the code uses, only on our table.
   # A Query on a GSI needs the index's own ARN too, hence the second Resource.
@@ -93,3 +97,27 @@ resources:
             Projection:
               ProjectionType: ALL
         BillingMode: PAY_PER_REQUEST
+
+    WebBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ev-chargers-web-${sls:stage}
+        WebsiteConfiguration:
+          IndexDocument: index.html
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          IgnorePublicAcls: true
+          BlockPublicPolicy: false
+          RestrictPublicBuckets: false
+          
+    WebBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref WebBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal: "*"
+              Action: s3:GetObject
+              Resource: !Join ["", [!GetAtt WebBucket.Arn, "/*"]]
